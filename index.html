@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive SVG Drawing Tool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            margin-top: 20px;
+        }
+        
+        header {
+            background: linear-gradient(90deg, #4b6cb7 0%, #182848 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        h1 {
+            font-size: 2.2rem;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            font-size: 1rem;
+            opacity: 0.9;
+        }
+        
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px 20px;
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .tool-group {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .tool-btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 8px;
+            background-color: white;
+            border: 2px solid #e9ecef;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .tool-btn:hover {
+            background-color: #f1f3f5;
+        }
+        
+        .tool-btn.active {
+            background-color: #4b6cb7;
+            color: white;
+            border-color: #3a5a9b;
+        }
+        
+        .color-picker {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .color-label {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        
+        .color-input {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        
+        .canvas-container {
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            background-color: #f8f9fa;
+        }
+        
+        #drawing-canvas {
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+            cursor: crosshair;
+        }
+        
+        .instructions {
+            padding: 20px;
+            text-align: center;
+            color: #6c757d;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .instructions kbd {
+            background-color: #f1f3f5;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.9em;
+            border: 1px solid #dee2e6;
+        }
+        
+        footer {
+            text-align: center;
+            margin-top: 20px;
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 768px) {
+            .toolbar {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .tool-group {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Interactive SVG Drawing Tool</h1>
+        <p class="subtitle">Create shapes by clicking and dragging on the canvas</p>
+    </header>
+    
+    <div class="container">
+        <div class="toolbar">
+            <div class="tool-group">
+                <button class="tool-btn active" data-tool="line">📏 Line</button>
+                <button class="tool-btn" data-tool="rect">⬜ Rectangle</button>
+                <button class="tool-btn" data-tool="circle">🔵 Circle</button>
+                <button class="tool-btn" data-tool="ellipse">⭕ Ellipse</button>
+            </div>
+            <div class="color-picker">
+                <span class="color-label">Color:</span>
+                <input type="color" class="color-input" id="color-picker" value="#4b6cb7">
+            </div>
+        </div>
+        
+        <div class="canvas-container">
+            <svg id="drawing-canvas" width="800" height="500"></svg>
+        </div>
+        
+        <div class="instructions">
+            <p><strong>How to use:</strong> Select a tool from the toolbar, choose a color, then click and drag on the canvas to draw.</p>
+            <p>Press <kbd>Ctrl+Z</kbd> to undo your last action or <kbd>Escape</kbd> to cancel the current drawing.</p>
+        </div>
+    </div>
+    
+    <footer>
+        <p>Created with SVG and JavaScript. All drawings are created dynamically in the browser.</p>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const canvas = document.getElementById('drawing-canvas');
+            const toolButtons = document.querySelectorAll('.tool-btn');
+            const colorPicker = document.getElementById('color-picker');
+            
+            let currentTool = 'line';
+            let isDrawing = false;
+            let startX, startY;
+            let currentElement = null;
+            let currentColor = '#4b6cb7';
+            let elements = [];
+            
+            // Set active tool
+            toolButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    toolButtons.forEach(btn => btn.classList.remove('active'));
+                    this.classList.add('active');
+                    currentTool = this.dataset.tool;
+                });
+            });
+            
+            // Update color
+            colorPicker.addEventListener('input', function() {
+                currentColor = this.value;
+            });
+            
+            // Mouse events
+            canvas.addEventListener('mousedown', startDrawing);
+            canvas.addEventListener('mousemove', draw);
+            canvas.addEventListener('mouseup', endDrawing);
+            canvas.addEventListener('mouseleave', endDrawing);
+            
+            // Keyboard events
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    cancelDrawing();
+                } else if (e.ctrlKey && e.key === 'z') {
+                    e.preventDefault();
+                    undoLast();
+                }
+            });
+            
+            function startDrawing(e) {
+                if (e.button !== 0) return; // Only left mouse button
+                
+                isDrawing = true;
+                const rect = canvas.getBoundingClientRect();
+                startX = e.clientX - rect.left;
+                startY = e.clientY - rect.top;
+                
+                // Create new element based on selected tool
+                switch(currentTool) {
+                    case 'line':
+                        currentElement = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                        currentElement.setAttribute('x1', startX);
+                        currentElement.setAttribute('y1', startY);
+                        currentElement.setAttribute('x2', startX);
+                        currentElement.setAttribute('y2', startY);
+                        break;
+                    case 'rect':
+                        currentElement = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                        currentElement.setAttribute('x', startX);
+                        currentElement.setAttribute('y', startY);
+                        currentElement.setAttribute('width', 0);
+                        currentElement.setAttribute('height', 0);
+                        break;
+                    case 'circle':
+                        currentElement = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                        currentElement.setAttribute('cx', startX);
+                        currentElement.setAttribute('cy', startY);
+                        currentElement.setAttribute('r', 0);
+                        break;
+                    case 'ellipse':
+                        currentElement = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+                        currentElement.setAttribute('cx', startX);
+                        currentElement.setAttribute('cy', startY);
+                        currentElement.setAttribute('rx', 0);
+                        currentElement.setAttribute('ry', 0);
+                        break;
+                }
+                
+                // Set style attributes
+                currentElement.setAttribute('stroke', currentColor);
+                currentElement.setAttribute('stroke-width', '2');
+                currentElement.setAttribute('fill', 'none');
+                
+                // Add to canvas
+                canvas.appendChild(currentElement);
+            }
+            
+            function draw(e) {
+                if (!isDrawing) return;
+                
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                switch(currentTool) {
+                    case 'line':
+                        currentElement.setAttribute('x2', x);
+                        currentElement.setAttribute('y2', y);
+                        break;
+                    case 'rect':
+                        const width = x - startX;
+                        const height = y - startY;
+                        currentElement.setAttribute('width', Math.abs(width));
+                        currentElement.setAttribute('height', Math.abs(height));
+                        currentElement.setAttribute('x', width < 0 ? x : startX);
+                        currentElement.setAttribute('y', height < 0 ? y : startY);
+                        break;
+                    case 'circle':
+                        const radius = Math.sqrt(Math.pow(x - startX, 2) + Math.pow(y - startY, 2));
+                        currentElement.setAttribute('r', radius);
+                        break;
+                    case 'ellipse':
+                        const rx = Math.abs(x - startX);
+                        const ry = Math.abs(y - startY);
+                        currentElement.setAttribute('rx', rx);
+                        currentElement.setAttribute('ry', ry);
+                        currentElement.setAttribute('cx', startX);
+                        currentElement.setAttribute('cy', startY);
+                        break;
+                }
+            }
+            
+            function endDrawing() {
+                if (!isDrawing) return;
+                
+                isDrawing = false;
+                
+                // Only keep the element if it's not a zero-size shape
+                const isValidShape = 
+                    currentTool === 'line' && 
+                    (currentElement.getAttribute('x1') !== currentElement.getAttribute('x2') || 
+                     currentElement.getAttribute('y1') !== currentElement.getAttribute('y2')) ||
+                    currentTool === 'rect' && 
+                    currentElement.getAttribute('width') > 0 && 
+                    currentElement.getAttribute('height') > 0 ||
+                    currentTool === 'circle' && 
+                    currentElement.getAttribute('r') > 0 ||
+                    currentTool === 'ellipse' && 
+                    currentElement.getAttribute('rx') > 0 && 
+                    currentElement.getAttribute('ry') > 0;
+                
+                if (isValidShape) {
+                    // Add to history for undo functionality
+                    elements.push(currentElement);
+                } else {
+                    canvas.removeChild(currentElement);
+                }
+                
+                currentElement = null;
+            }
+            
+            function cancelDrawing() {
+                if (!isDrawing) return;
+                
+                isDrawing = false;
+                canvas.removeChild(currentElement);
+                currentElement = null;
+            }
+            
+            function undoLast() {
+                if (elements.length > 0) {
+                    const lastElement = elements.pop();
+                    canvas.removeChild(lastElement);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
